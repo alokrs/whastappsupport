@@ -57,4 +57,38 @@ router.get("/me", requireAuth, async (req, res): Promise<void> => {
   });
 });
 
+router.put("/me/status", requireAuth, async (req, res): Promise<void> => {
+  const authUser = (req as any).user;
+  const { isOnline } = req.body;
+  if (typeof isOnline !== "boolean") {
+    res.status(400).json({ error: "isOnline must be a boolean" });
+    return;
+  }
+
+  const [user] = await db
+    .update(usersTable)
+    .set({ isOnline })
+    .where(eq(usersTable.id, authUser.id))
+    .returning();
+
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  const io = (req.app as any).get("io");
+  if (io) {
+    io.emit("agent_status", { agentId: user.id, isOnline: user.isOnline });
+  }
+
+  res.json({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    isOnline: user.isOnline,
+    createdAt: user.createdAt,
+  });
+});
+
 export default router;

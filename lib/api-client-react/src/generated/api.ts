@@ -30,8 +30,11 @@ import type {
   Message,
   MessageResponse,
   SendMessageBody,
+  SendTemplateBody,
   UpdateAgentBody,
+  UpdateStatusBody,
   User,
+  WhatsAppTemplate,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -1252,6 +1255,253 @@ export const useSendMessage = <
   TContext
 > => {
   return useMutation(getSendMessageMutationOptions(options));
+};
+
+/**
+ * @summary Update own online/offline status
+ */
+export const getUpdateMyStatusUrl = () => {
+  return `/api/me/status`;
+};
+
+export const updateMyStatus = async (
+  updateStatusBody: UpdateStatusBody,
+  options?: RequestInit,
+): Promise<User> => {
+  return customFetch<User>(getUpdateMyStatusUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateStatusBody),
+  });
+};
+
+export const getUpdateMyStatusMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyStatus>>,
+    TError,
+    { data: BodyType<UpdateStatusBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMyStatus>>,
+  TError,
+  { data: BodyType<UpdateStatusBody> },
+  TContext
+> => {
+  const mutationKey = ["updateMyStatus"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMyStatus>>,
+    { data: BodyType<UpdateStatusBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateMyStatus(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMyStatusMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMyStatus>>
+>;
+export type UpdateMyStatusMutationBody = BodyType<UpdateStatusBody>;
+export type UpdateMyStatusMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update own online/offline status
+ */
+export const useUpdateMyStatus = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyStatus>>,
+    TError,
+    { data: BodyType<UpdateStatusBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMyStatus>>,
+  TError,
+  { data: BodyType<UpdateStatusBody> },
+  TContext
+> => {
+  return useMutation(getUpdateMyStatusMutationOptions(options));
+};
+
+/**
+ * @summary Get WhatsApp message templates
+ */
+export const getGetTemplatesUrl = () => {
+  return `/api/templates`;
+};
+
+export const getTemplates = async (
+  options?: RequestInit,
+): Promise<WhatsAppTemplate[]> => {
+  return customFetch<WhatsAppTemplate[]>(getGetTemplatesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTemplatesQueryKey = () => {
+  return [`/api/templates`] as const;
+};
+
+export const getGetTemplatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTemplatesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTemplates>>> = ({
+    signal,
+  }) => getTemplates({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTemplates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTemplatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTemplates>>
+>;
+export type GetTemplatesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get WhatsApp message templates
+ */
+
+export function useGetTemplates<
+  TData = Awaited<ReturnType<typeof getTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTemplatesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Send a WhatsApp template message
+ */
+export const getSendTemplateUrl = () => {
+  return `/api/messages/send-template`;
+};
+
+export const sendTemplate = async (
+  sendTemplateBody: SendTemplateBody,
+  options?: RequestInit,
+): Promise<Message> => {
+  return customFetch<Message>(getSendTemplateUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendTemplateBody),
+  });
+};
+
+export const getSendTemplateMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendTemplate>>,
+    TError,
+    { data: BodyType<SendTemplateBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendTemplate>>,
+  TError,
+  { data: BodyType<SendTemplateBody> },
+  TContext
+> => {
+  const mutationKey = ["sendTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendTemplate>>,
+    { data: BodyType<SendTemplateBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendTemplate(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendTemplate>>
+>;
+export type SendTemplateMutationBody = BodyType<SendTemplateBody>;
+export type SendTemplateMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send a WhatsApp template message
+ */
+export const useSendTemplate = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendTemplate>>,
+    TError,
+    { data: BodyType<SendTemplateBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendTemplate>>,
+  TError,
+  { data: BodyType<SendTemplateBody> },
+  TContext
+> => {
+  return useMutation(getSendTemplateMutationOptions(options));
 };
 
 /**

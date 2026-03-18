@@ -209,7 +209,10 @@ export const GetMessagesResponseItem = zod.object({
   conversationId: zod.number(),
   senderType: zod.enum(["agent", "customer"]),
   senderId: zod.number().nullable(),
+  senderName: zod.string().nullable(),
   messageText: zod.string(),
+  mediaType: zod.string().nullable(),
+  mediaUrl: zod.string().nullable(),
   whatsappMessageId: zod.string().nullable(),
   isRead: zod.boolean(),
   createdAt: zod.date(),
@@ -222,6 +225,45 @@ export const GetMessagesResponse = zod.array(GetMessagesResponseItem);
 export const SendMessageBody = zod.object({
   conversationId: zod.number(),
   messageText: zod.string(),
+});
+
+/**
+ * @summary Update own online/offline status
+ */
+export const UpdateMyStatusBody = zod.object({
+  isOnline: zod.boolean(),
+});
+
+export const UpdateMyStatusResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  role: zod.enum(["manager", "agent"]),
+  isOnline: zod.boolean(),
+  createdAt: zod.date(),
+});
+
+/**
+ * @summary Get WhatsApp message templates
+ */
+export const GetTemplatesResponseItem = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  status: zod.string(),
+  language: zod.string(),
+  category: zod.string(),
+  body: zod.string(),
+});
+export const GetTemplatesResponse = zod.array(GetTemplatesResponseItem);
+
+/**
+ * @summary Send a WhatsApp template message
+ */
+export const SendTemplateBody = zod.object({
+  conversationId: zod.number(),
+  templateName: zod.string(),
+  languageCode: zod.string(),
+  components: zod.array(zod.object({}).passthrough()).optional(),
 });
 
 /**

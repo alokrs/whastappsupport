@@ -338,6 +338,65 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /me/status:
+    put:
+      operationId: updateMyStatus
+      tags: [auth]
+      summary: Update own online/offline status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStatusBody"
+      responses:
+        "200":
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /templates:
+    get:
+      operationId: getTemplates
+      tags: [messages]
+      summary: Get WhatsApp message templates
+      responses:
+        "200":
+          description: List of templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppTemplate"
+
+  /messages/send-template:
+    post:
+      operationId: sendTemplate
+      tags: [messages]
+      summary: Send a WhatsApp template message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendTemplateBody"
+      responses:
+        "201":
+          description: Template sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /agent-stats:
     get:
       operationId: getAgentStats
@@ -595,8 +654,14 @@ components:
           enum: [agent, customer]
         senderId:
           type: ["integer", "null"]
+        senderName:
+          type: ["string", "null"]
         messageText:
           type: string
+        mediaType:
+          type: ["string", "null"]
+        mediaUrl:
+          type: ["string", "null"]
         whatsappMessageId:
           type: ["string", "null"]
         isRead:
@@ -609,7 +674,10 @@ components:
         - conversationId
         - senderType
         - senderId
+        - senderName
         - messageText
+        - mediaType
+        - mediaUrl
         - whatsappMessageId
         - isRead
         - createdAt
@@ -624,3 +692,52 @@ components:
       required:
         - conversationId
         - messageText
+
+    UpdateStatusBody:
+      type: object
+      properties:
+        isOnline:
+          type: boolean
+      required:
+        - isOnline
+
+    WhatsAppTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+        language:
+          type: string
+        category:
+          type: string
+        body:
+          type: string
+      required:
+        - id
+        - name
+        - status
+        - language
+        - category
+        - body
+
+    SendTemplateBody:
+      type: object
+      properties:
+        conversationId:
+          type: integer
+        templateName:
+          type: string
+        languageCode:
+          type: string
+        components:
+          type: array
+          items:
+            type: object
+      required:
+        - conversationId
+        - templateName
+        - languageCode

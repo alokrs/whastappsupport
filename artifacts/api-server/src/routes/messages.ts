@@ -1,11 +1,29 @@
 import { Router, type IRouter } from "express";
+import multer from "multer";
 import { db, messagesTable, conversationsTable, customersTable, usersTable } from "@workspace/db";
 import { eq, asc } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
-import { GetMessagesParams, SendMessageBody } from "@workspace/api-zod";
-import { sendWhatsAppMessage } from "../lib/whatsapp.js";
+import { GetMessagesParams, SendMessageBody, SendTemplateBody } from "@workspace/api-zod";
+import { sendWhatsAppMessage, sendWhatsAppMedia, uploadWhatsAppMedia, sendWhatsAppTemplate, getWhatsAppTemplates } from "../lib/whatsapp.js";
 
 const router: IRouter = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+
+function formatMessage(m: typeof messagesTable.$inferSelect) {
+  return {
+    id: m.id,
+    conversationId: m.conversationId,
+    senderType: m.senderType,
+    senderId: m.senderId,
+    senderName: m.senderName ?? null,
+    messageText: m.messageText,
+    mediaType: m.mediaType ?? null,
+    mediaUrl: m.mediaUrl ?? null,
+    whatsappMessageId: m.whatsappMessageId,
+    isRead: m.isRead,
+    createdAt: m.createdAt,
+  };
+}
 
 router.get("/messages/:conversationId", requireAuth, async (req, res): Promise<void> => {
   const params = GetMessagesParams.safeParse(req.params);
@@ -31,16 +49,7 @@ router.get("/messages/:conversationId", requireAuth, async (req, res): Promise<v
     .set({ isRead: true })
     .where(eq(messagesTable.conversationId, params.data.conversationId));
 
-  res.json(messages.map((m) => ({
-    id: m.id,
-    conversationId: m.conversationId,
-    senderType: m.senderType,
-    senderId: m.senderId,
-    messageText: m.messageText,
-    whatsappMessageId: m.whatsappMessageId,
-    isRead: m.isRead,
-    createdAt: m.createdAt,
-  })));
+  res.json(messages.map(formatMessage));
 });
 
 router.post("/messages/send", requireAuth, async (req, res): Promise<void> => {
@@ -65,6 +74,8 @@ router.post("/messages/send", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
+  const [sender] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, authUser.id));
+
   let whatsappMessageId: string | null = null;
   try {
     const waResponse = await sendWhatsAppMessage(customer.whatsappNumber, messageText);
@@ -77,6 +88,7 @@ router.post("/messages/send", requireAuth, async (req, res): Promise<void> => {
     conversationId,
     senderType: "agent",
     senderId: authUser.id,
+    senderName: sender?.name ?? authUser.name,
     messageText,
     whatsappMessageId,
     isRead: true,
@@ -84,31 +96,142 @@ router.post("/messages/send", requireAuth, async (req, res): Promise<void> => {
 
   const io = (req.app as any).get("io");
   if (io) {
-    io.emit("new_message", {
-      conversationId,
-      message: {
-        id: message.id,
-        conversationId: message.conversationId,
-        senderType: message.senderType,
-        senderId: message.senderId,
-        messageText: message.messageText,
-        whatsappMessageId: message.whatsappMessageId,
-        isRead: message.isRead,
-        createdAt: message.createdAt,
-      },
-    });
+    io.emit("new_message", { conversationId, message: formatMessage(message) });
   }
 
-  res.status(201).json({
-    id: message.id,
-    conversationId: message.conversationId,
-    senderType: message.senderType,
-    senderId: message.senderId,
-    messageText: message.messageText,
-    whatsappMessageId: message.whatsappMessageId,
-    isRead: message.isRead,
-    createdAt: message.createdAt,
-  });
+  res.status(201).json(formatMessage(message));
+});
+
+router.post("/messages/send-media", requireAuth, upload.single("file"), async (req, res): Promise<void> => {
+  const authUser = (req as any).user;
+  const conversationId = parseInt(req.body.conversationId, 10);
+  const caption = req.body.caption || "";
+
+  if (!req.file || isNaN(conversationId)) {
+    res.status(400).json({ error: "Missing file or conversationId" });
+    return;
+  }
+
+  const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, conversationId));
+  if (!conv) {
+    res.status(404).json({ error: "Conversation not found" });
+    return;
+  }
+
+  const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, conv.customerId));
+  if (!customer) {
+    res.status(404).json({ error: "Customer not found" });
+    return;
+  }
+
+  const [sender] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, authUser.id));
+
+  const mime = req.file.mimetype;
+  let waMediaType: "image" | "video" | "document" = "document";
+  if (mime.startsWith("image/")) waMediaType = "image";
+  else if (mime.startsWith("video/")) waMediaType = "video";
+
+  let whatsappMessageId: string | null = null;
+  let mediaText = `[${waMediaType}: ${req.file.originalname}]`;
+  if (caption) mediaText = caption;
+
+  try {
+    const mediaId = await uploadWhatsAppMedia(req.file.buffer, mime, req.file.originalname);
+    const waRes = await sendWhatsAppMedia(customer.whatsappNumber, mediaId, waMediaType, caption || undefined);
+    whatsappMessageId = waRes?.messages?.[0]?.id ?? null;
+  } catch (err) {
+    console.error("WhatsApp media send error:", err);
+  }
+
+  const [message] = await db.insert(messagesTable).values({
+    conversationId,
+    senderType: "agent",
+    senderId: authUser.id,
+    senderName: sender?.name ?? authUser.name,
+    messageText: mediaText || `[${waMediaType}]`,
+    mediaType: waMediaType,
+    mediaUrl: null,
+    whatsappMessageId,
+    isRead: true,
+  }).returning();
+
+  const io = (req.app as any).get("io");
+  if (io) {
+    io.emit("new_message", { conversationId, message: formatMessage(message) });
+  }
+
+  res.status(201).json(formatMessage(message));
+});
+
+router.post("/messages/send-template", requireAuth, async (req, res): Promise<void> => {
+  const authUser = (req as any).user;
+  const parsed = SendTemplateBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const { conversationId, templateName, languageCode, components } = parsed.data;
+
+  const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, conversationId));
+  if (!conv) {
+    res.status(404).json({ error: "Conversation not found" });
+    return;
+  }
+
+  const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, conv.customerId));
+  if (!customer) {
+    res.status(404).json({ error: "Customer not found" });
+    return;
+  }
+
+  const [sender] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, authUser.id));
+
+  let whatsappMessageId: string | null = null;
+  try {
+    const waRes = await sendWhatsAppTemplate(customer.whatsappNumber, templateName, languageCode, components as any[]);
+    whatsappMessageId = waRes?.messages?.[0]?.id ?? null;
+  } catch (err) {
+    console.error("WhatsApp template send error:", err);
+  }
+
+  const [message] = await db.insert(messagesTable).values({
+    conversationId,
+    senderType: "agent",
+    senderId: authUser.id,
+    senderName: sender?.name ?? authUser.name,
+    messageText: `[Template: ${templateName}]`,
+    whatsappMessageId,
+    isRead: true,
+  }).returning();
+
+  const io = (req.app as any).get("io");
+  if (io) {
+    io.emit("new_message", { conversationId, message: formatMessage(message) });
+  }
+
+  res.status(201).json(formatMessage(message));
+});
+
+router.get("/templates", requireAuth, async (_req, res): Promise<void> => {
+  try {
+    const data = await getWhatsAppTemplates() as any;
+    const templates = (data?.data ?? []).map((t: any) => {
+      const bodyComp = t.components?.find((c: any) => c.type === "BODY");
+      return {
+        id: t.id,
+        name: t.name,
+        status: t.status,
+        language: t.language,
+        category: t.category,
+        body: bodyComp?.text ?? "",
+      };
+    });
+    res.json(templates);
+  } catch (err) {
+    console.error("Template fetch error:", err);
+    res.json([]);
+  }
 });
 
 export default router;

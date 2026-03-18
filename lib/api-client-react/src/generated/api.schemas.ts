@@ -135,7 +135,13 @@ export interface Message {
   senderType: MessageSenderType;
   /** @nullable */
   senderId: number | null;
+  /** @nullable */
+  senderName: string | null;
   messageText: string;
+  /** @nullable */
+  mediaType: string | null;
+  /** @nullable */
+  mediaUrl: string | null;
   /** @nullable */
   whatsappMessageId: string | null;
   isRead: boolean;
@@ -145,4 +151,26 @@ export interface Message {
 export interface SendMessageBody {
   conversationId: number;
   messageText: string;
+}
+
+export interface UpdateStatusBody {
+  isOnline: boolean;
+}
+
+export interface WhatsAppTemplate {
+  id: string;
+  name: string;
+  status: string;
+  language: string;
+  category: string;
+  body: string;
+}
+
+export type SendTemplateBodyComponentsItem = { [key: string]: unknown };
+
+export interface SendTemplateBody {
+  conversationId: number;
+  templateName: string;
+  languageCode: string;
+  components?: SendTemplateBodyComponentsItem[];
 }

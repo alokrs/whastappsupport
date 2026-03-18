@@ -13,7 +13,13 @@ export interface Message {
   senderType: MessageSenderType;
   /** @nullable */
   senderId: number | null;
+  /** @nullable */
+  senderName: string | null;
   messageText: string;
+  /** @nullable */
+  mediaType: string | null;
+  /** @nullable */
+  mediaUrl: string | null;
   /** @nullable */
   whatsappMessageId: string | null;
   isRead: boolean;

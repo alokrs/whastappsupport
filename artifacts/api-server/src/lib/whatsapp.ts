@@ -1,10 +1,12 @@
+import FormData from "form-data";
+
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN!;
 const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID!;
 
-export async function sendWhatsAppMessage(to: string, text: string) {
-  const url = `https://graph.facebook.com/v17.0/${WHATSAPP_PHONE_ID}/messages`;
+const WA_BASE = `https://graph.facebook.com/v17.0`;
 
-  const response = await fetch(url, {
+export async function sendWhatsAppMessage(to: string, text: string) {
+  const response = await fetch(`${WA_BASE}/${WHATSAPP_PHONE_ID}/messages`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${WHATSAPP_TOKEN}`,
@@ -21,6 +23,107 @@ export async function sendWhatsAppMessage(to: string, text: string) {
   if (!response.ok) {
     const err = await response.text();
     throw new Error(`WhatsApp API error: ${err}`);
+  }
+
+  return response.json();
+}
+
+export async function uploadWhatsAppMedia(buffer: Buffer, mimeType: string, filename: string): Promise<string> {
+  const formData = new FormData();
+  formData.append("file", buffer, { filename, contentType: mimeType });
+  formData.append("messaging_product", "whatsapp");
+  formData.append("type", mimeType);
+
+  const response = await fetch(`${WA_BASE}/${WHATSAPP_PHONE_ID}/media`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${WHATSAPP_TOKEN}`,
+      ...formData.getHeaders(),
+    },
+    body: formData.getBuffer(),
+  });
+
+  if (!response.ok) {
+    const err = await response.text();
+    throw new Error(`WhatsApp media upload error: ${err}`);
+  }
+
+  const data = await response.json() as { id: string };
+  return data.id;
+}
+
+export async function sendWhatsAppMedia(to: string, mediaId: string, mediaType: "image" | "video" | "document", caption?: string) {
+  const mediaObj: Record<string, string> = { id: mediaId };
+  if (caption) mediaObj.caption = caption;
+
+  const response = await fetch(`${WA_BASE}/${WHATSAPP_PHONE_ID}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${WHATSAPP_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to,
+      type: mediaType,
+      [mediaType]: mediaObj,
+    }),
+  });
+
+  if (!response.ok) {
+    const err = await response.text();
+    throw new Error(`WhatsApp send media error: ${err}`);
+  }
+
+  return response.json();
+}
+
+export async function sendWhatsAppTemplate(to: string, templateName: string, languageCode: string, components?: any[]) {
+  const body: any = {
+    messaging_product: "whatsapp",
+    to,
+    type: "template",
+    template: {
+      name: templateName,
+      language: { code: languageCode },
+    },
+  };
+
+  if (components && components.length > 0) {
+    body.template.components = components;
+  }
+
+  const response = await fetch(`${WA_BASE}/${WHATSAPP_PHONE_ID}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${WHATSAPP_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const err = await response.text();
+    throw new Error(`WhatsApp template send error: ${err}`);
+  }
+
+  return response.json();
+}
+
+export async function getWhatsAppTemplates() {
+  const wabaId = process.env.WHATSAPP_WABA_ID || WHATSAPP_PHONE_ID;
+  const response = await fetch(
+    `${WA_BASE}/${wabaId}/message_templates?fields=id,name,status,language,category,components&limit=100`,
+    {
+      headers: {
+        Authorization: `Bearer ${WHATSAPP_TOKEN}`,
+      },
+    }
+  );
+
+  if (!response.ok) {
+    const err = await response.text();
+    throw new Error(`WhatsApp templates fetch error: ${err}`);
   }
 
   return response.json();
