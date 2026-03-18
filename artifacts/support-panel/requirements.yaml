@@ -1,0 +1,18 @@
+packages:
+  "socket.io-client": "Real-time bidirectional event-based communication for chat"
+  "date-fns": "Modern JavaScript date utility library for message timestamps"
+  "framer-motion": "Animation library for smooth page transitions and micro-interactions"
+  "recharts": "Charting library for the stats dashboard"
+  "react-hook-form": "Performant forms for agent management"
+  "@hookform/resolvers": "Zod validation integration"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Merge Tailwind CSS classes without style conflicts"
+
+images:
+  - path: "artifacts/support-panel/public/images/chat-bg.png"
+    description: "Seamless pattern background with subtle minimalist line art doodles of chat bubbles, smiley faces, stars, and paper planes on a very dark slate gray background, reminiscent of classic chat app backgrounds but high-end and modern"
+    aspect_ratio: "16:9"
+
+notes:
+  - Intercepting fetch globally to attach JWT token to all Orval generated API requests.
+  - Relying on socket.io server being on the same origin handling 'new_message', 'new_conversation', and 'agent_status' events.
