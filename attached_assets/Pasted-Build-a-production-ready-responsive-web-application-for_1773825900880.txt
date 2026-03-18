@@ -1,0 +1,282 @@
+Build a **production-ready responsive web application** for **WhatsApp customer support** using **WhatsApp Cloud API Webhooks**.
+
+### Technology Stack
+
+Use the following stack:
+
+* **Backend:** Node.js with Express (or Python FastAPI if preferred)
+* **Frontend:** React + Tailwind CSS
+* **Database:** MySQL or PostgreSQL
+* **Authentication:** JWT based login
+* **Real-time messaging:** WebSockets (Socket.io)
+* **Deployment friendly**
+
+The UI must be **mobile responsive** because agents will use it on phones.
+
+---
+
+# Application Overview
+
+The system is a **WhatsApp Customer Support Panel** where incoming WhatsApp messages are received via **WhatsApp Cloud API webhook**, stored in the database, and assigned to support **Agents**.
+
+Agents reply to customers through the **web application**, and the system sends replies back to WhatsApp using **WhatsApp Cloud API**.
+
+---
+
+# User Roles
+
+There are two roles:
+
+### 1. Manager
+
+Manager has full access.
+
+Manager capabilities:
+
+* Login to dashboard
+* View **all customer chats**
+* Create, edit, delete **Agents**
+* Assign customers to agents
+* Reassign customers
+* View agent performance
+* View conversation history
+
+---
+
+### 2. Agent
+
+Agent capabilities:
+
+* Login to system
+* See **only customers assigned to them**
+* Chat with customers
+* Send WhatsApp replies
+* View previous chat history
+
+---
+
+# WhatsApp Integration
+
+Use **WhatsApp Cloud API webhook**.
+
+Webhook must:
+
+1. Receive incoming messages
+2. Store message in database
+3. Check if the customer already exists
+4. If new customer:
+
+   * Create new conversation
+   * Assign to available agent (round robin)
+5. Notify assigned agent in real-time using **WebSocket**
+
+---
+
+# Chat System Features
+
+Chat UI similar to:
+
+* WhatsApp Web
+* Intercom
+* Zendesk chat
+
+Chat interface must include:
+
+Left Panel
+
+* Customer list
+* Last message preview
+* Unread message count
+
+Right Panel
+
+* Full conversation
+* Message input box
+* Send button
+* Message timestamps
+
+---
+
+# Message Flow
+
+### Incoming message flow
+
+Customer → WhatsApp → Webhook → Database → Assigned Agent → Real-time update
+
+### Outgoing message flow
+
+Agent → Web app → Backend API → WhatsApp Cloud API → Customer
+
+---
+
+# Database Schema
+
+Create tables:
+
+### Users
+
+```
+id
+name
+email
+password
+role (manager / agent)
+created_at
+```
+
+### Customers
+
+```
+id
+whatsapp_number
+name
+assigned_agent_id
+created_at
+```
+
+### Conversations
+
+```
+id
+customer_id
+created_at
+```
+
+### Messages
+
+```
+id
+conversation_id
+sender_type (agent/customer)
+sender_id
+message_text
+whatsapp_message_id
+created_at
+```
+
+---
+
+# API Endpoints
+
+### Authentication
+
+```
+POST /api/login
+POST /api/logout
+```
+
+### Agents
+
+```
+GET /api/agents
+POST /api/agents
+PUT /api/agents/:id
+DELETE /api/agents/:id
+```
+
+### Customers
+
+```
+GET /api/customers
+GET /api/customers/:id
+POST /api/customers/assign
+```
+
+### Messages
+
+```
+GET /api/messages/:conversationId
+POST /api/messages/send
+```
+
+### Webhook
+
+```
+POST /webhook/whatsapp
+```
+
+---
+
+# Real-Time Updates
+
+Use **Socket.io** to:
+
+* Push new messages to agents instantly
+* Update unread counts
+* Notify when new conversation assigned
+
+---
+
+# Security
+
+Implement:
+
+* JWT authentication
+* Password hashing (bcrypt)
+* Role-based access control
+* API validation
+
+---
+
+# UI Requirements
+
+Dashboard layout:
+
+Header
+
+* User profile
+* Logout
+
+Left Sidebar
+
+* Conversations
+* Customer search
+
+Main Chat Window
+
+* Messages
+* Send message box
+
+Mobile responsive behavior:
+
+* Sidebar collapsible
+* Chat full width on mobile
+
+---
+
+# Additional Features
+
+Add:
+
+* Online/offline agent status
+* Unread message indicator
+* Auto-scroll chat
+* Message timestamps
+* Typing indicator (optional)
+
+---
+
+# Environment Variables
+
+```
+WHATSAPP_TOKEN=
+WHATSAPP_PHONE_ID=
+VERIFY_TOKEN=
+DATABASE_URL=
+JWT_SECRET=
+```
+
+---
+
+# Final Deliverables
+
+Generate:
+
+* Full backend code
+* Frontend React code
+* Database schema
+* WhatsApp webhook handler
+* Socket.io integration
+* Instructions to run locally
+
+
