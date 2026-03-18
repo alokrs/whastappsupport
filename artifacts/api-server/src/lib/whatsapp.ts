@@ -110,8 +110,32 @@ export async function sendWhatsAppTemplate(to: string, templateName: string, lan
   return response.json();
 }
 
+let _cachedWabaId: string | null = null;
+
+async function resolveWabaId(): Promise<string> {
+  if (process.env.WHATSAPP_WABA_ID) return process.env.WHATSAPP_WABA_ID;
+  if (_cachedWabaId) return _cachedWabaId;
+
+  const res = await fetch(
+    `${WA_BASE}/${WHATSAPP_PHONE_ID}?fields=whatsapp_business_account`,
+    { headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` } }
+  );
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Could not resolve WABA ID: ${err}`);
+  }
+
+  const data = await res.json() as { whatsapp_business_account?: { id: string } };
+  const wabaId = data.whatsapp_business_account?.id;
+  if (!wabaId) throw new Error("whatsapp_business_account not found on phone number object");
+
+  _cachedWabaId = wabaId;
+  return wabaId;
+}
+
 export async function getWhatsAppTemplates() {
-  const wabaId = process.env.WHATSAPP_WABA_ID || WHATSAPP_PHONE_ID;
+  const wabaId = await resolveWabaId();
   const response = await fetch(
     `${WA_BASE}/${wabaId}/message_templates?fields=id,name,status,language,category,components&limit=100`,
     {

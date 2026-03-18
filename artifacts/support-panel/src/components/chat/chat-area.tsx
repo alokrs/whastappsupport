@@ -354,7 +354,7 @@ export function ChatArea({ id }: { id: number }) {
                     No approved templates found
                   </div>
                 ) : (
-                  templates.filter(t => t.status === "APPROVED").map(tpl => (
+                  templates.filter(t => t.status?.toUpperCase() === "APPROVED").map(tpl => (
                     <button
                       key={tpl.id}
                       onClick={() => handleSendTemplate({ name: tpl.name, language: tpl.language })}
