@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { formatMessageTime, getInitials, cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { TemplateComposer } from "./template-composer";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -30,11 +31,12 @@ async function sendMedia(conversationId: number, file: File, caption: string, to
   return res.json();
 }
 
-async function sendTemplate(conversationId: number, templateName: string, languageCode: string, token: string) {
+async function sendTemplateForm(conversationId: number, form: FormData, token: string) {
+  form.append("conversationId", String(conversationId));
   const res = await fetch(`${BASE}/api/messages/send-template`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ conversationId, templateName, languageCode }),
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
   });
   if (!res.ok) throw new Error("Template send failed");
   return res.json();
@@ -63,7 +65,8 @@ export function ChatArea({ id }: { id: number }) {
   const [text, setText] = useState("");
   const [showAssign, setShowAssign] = useState(false);
   const [showAttach, setShowAttach] = useState(false);
-  const [showTemplates, setShowTemplates] = useState(false);
+  const [showTemplateList, setShowTemplateList] = useState(false);
+  const [composingTemplate, setComposingTemplate] = useState<any | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileCaption, setFileCaption] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -76,9 +79,8 @@ export function ChatArea({ id }: { id: number }) {
     }
   }, [messages]);
 
-  // close dropdowns on outside click
   useEffect(() => {
-    const handler = () => { setShowAssign(false); setShowAttach(false); setShowTemplates(false); };
+    const handler = () => { setShowAssign(false); setShowAttach(false); setShowTemplateList(false); };
     document.addEventListener("click", handler);
     return () => document.removeEventListener("click", handler);
   }, []);
@@ -129,20 +131,14 @@ export function ChatArea({ id }: { id: number }) {
     if (file) { setSelectedFile(file); setShowAttach(false); }
   };
 
-  const handleSendTemplate = async (tpl: { name: string; language: string }) => {
-    if (isSending) return;
-    setShowTemplates(false);
-    setIsSending(true);
-    try {
-      await sendTemplate(id, tpl.name, tpl.language, token);
-      queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(id) });
-      queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsSending(false);
-    }
+  const handleTemplateSend = async (form: FormData) => {
+    await sendTemplateForm(id, form, token);
+    setComposingTemplate(null);
+    queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(id) });
+    queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
   };
+
+  const approvedTemplates = templates.filter(t => t.status?.toUpperCase() === "APPROVED");
 
   if (!conversation) return null;
 
@@ -235,7 +231,6 @@ export function ChatArea({ id }: { id: number }) {
           const hasMedia = !!msg.mediaType;
           return (
             <div key={msg.id} className={cn("flex flex-col w-full", isMe ? "items-end" : "items-start")}>
-              {/* Sender name label */}
               {isMe && msg.senderName && (
                 <span className="text-[11px] text-muted-foreground mb-1 px-1 font-medium">
                   {msg.senderName}
@@ -295,76 +290,68 @@ export function ChatArea({ id }: { id: number }) {
         </div>
       )}
 
-      {/* Input */}
+      {/* Input bar */}
       <div className="min-h-[72px] bg-wa-header border-t border-border px-3 py-3 flex items-end gap-2 relative z-10 shrink-0 shadow-[0_-2px_10px_rgba(0,0,0,0.1)]">
 
-        {/* Attach button */}
+        {/* Attach */}
         <div className="relative" onClick={e => e.stopPropagation()}>
           <button
-            onClick={() => { setShowAttach(!showAttach); setShowTemplates(false); }}
+            onClick={() => { setShowAttach(!showAttach); setShowTemplateList(false); }}
             className="p-3 text-muted-foreground hover:text-foreground transition-colors rounded-full hover:bg-secondary shrink-0"
           >
             <Paperclip className="w-6 h-6" />
           </button>
           {showAttach && (
             <div className="absolute bottom-full left-0 mb-2 w-48 bg-popover border border-border rounded-xl shadow-xl overflow-hidden py-1 z-50">
-              <button
-                onClick={() => { fileInputRef.current!.accept = "image/*"; fileInputRef.current?.click(); }}
-                className="w-full text-left px-4 py-2.5 text-sm hover:bg-secondary text-foreground transition-colors flex items-center gap-3"
-              >
+              <button onClick={() => { fileInputRef.current!.accept = "image/*"; fileInputRef.current?.click(); }}
+                className="w-full text-left px-4 py-2.5 text-sm hover:bg-secondary text-foreground transition-colors flex items-center gap-3">
                 <Image className="w-4 h-4 text-primary" /> Image
               </button>
-              <button
-                onClick={() => { fileInputRef.current!.accept = "video/*"; fileInputRef.current?.click(); }}
-                className="w-full text-left px-4 py-2.5 text-sm hover:bg-secondary text-foreground transition-colors flex items-center gap-3"
-              >
+              <button onClick={() => { fileInputRef.current!.accept = "video/*"; fileInputRef.current?.click(); }}
+                className="w-full text-left px-4 py-2.5 text-sm hover:bg-secondary text-foreground transition-colors flex items-center gap-3">
                 <Video className="w-4 h-4 text-blue-400" /> Video
               </button>
-              <button
-                onClick={() => { fileInputRef.current!.accept = "*/*"; fileInputRef.current?.click(); }}
-                className="w-full text-left px-4 py-2.5 text-sm hover:bg-secondary text-foreground transition-colors flex items-center gap-3"
-              >
+              <button onClick={() => { fileInputRef.current!.accept = "*/*"; fileInputRef.current?.click(); }}
+                className="w-full text-left px-4 py-2.5 text-sm hover:bg-secondary text-foreground transition-colors flex items-center gap-3">
                 <FileText className="w-4 h-4 text-orange-400" /> Document
               </button>
             </div>
           )}
         </div>
 
-        {/* Template button */}
+        {/* Template picker */}
         <div className="relative" onClick={e => e.stopPropagation()}>
           <button
-            onClick={() => { setShowTemplates(!showTemplates); setShowAttach(false); }}
+            onClick={() => { setShowTemplateList(!showTemplateList); setShowAttach(false); }}
             title="Send Template"
             className={cn(
               "p-3 transition-colors rounded-full shrink-0",
-              showTemplates ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+              showTemplateList ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-secondary"
             )}
           >
             <LayoutTemplate className="w-6 h-6" />
           </button>
-          {showTemplates && (
+          {showTemplateList && (
             <div className="absolute bottom-full left-0 mb-2 w-72 bg-popover border border-border rounded-xl shadow-xl overflow-hidden z-50">
               <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
                 <span className="text-sm font-semibold text-foreground">WhatsApp Templates</span>
-                <button onClick={() => setShowTemplates(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
+                <button onClick={() => setShowTemplateList(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
               </div>
               <div className="max-h-64 overflow-y-auto">
-                {templates.length === 0 ? (
-                  <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-                    No approved templates found
-                  </div>
+                {approvedTemplates.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-sm text-muted-foreground">No approved templates found</div>
                 ) : (
-                  templates.filter(t => t.status?.toUpperCase() === "APPROVED").map(tpl => (
+                  approvedTemplates.map(tpl => (
                     <button
                       key={tpl.id}
-                      onClick={() => handleSendTemplate({ name: tpl.name, language: tpl.language })}
+                      onClick={() => { setComposingTemplate(tpl); setShowTemplateList(false); }}
                       className="w-full text-left px-4 py-3 hover:bg-secondary transition-colors border-b border-border/50 last:border-0"
                     >
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-sm font-medium text-foreground">{tpl.name}</span>
                         <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full">{tpl.language}</span>
                       </div>
-                      <p className="text-xs text-muted-foreground truncate">{tpl.body}</p>
+                      <p className="text-xs text-muted-foreground truncate">{tpl.body || "(media template)"}</p>
                     </button>
                   ))
                 )}
@@ -373,20 +360,16 @@ export function ChatArea({ id }: { id: number }) {
           )}
         </div>
 
-        {/* Hidden file input */}
         <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileSelect} />
 
-        {/* Text input + send */}
+        {/* Text + send */}
         <form onSubmit={handleSend} className="flex-1 flex items-end gap-2 min-w-0">
           {!selectedFile && (
             <textarea
               value={text}
               onChange={e => setText(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend(e);
-                }
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e); }
               }}
               placeholder="Type a message"
               className="flex-1 bg-secondary text-foreground px-5 py-3.5 rounded-2xl outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-muted-foreground min-h-[52px] max-h-[150px] resize-none text-[15px]"
@@ -412,15 +395,21 @@ export function ChatArea({ id }: { id: number }) {
               }
             </button>
           ) : (
-            <button
-              type="button"
-              className="p-3.5 text-muted-foreground hover:text-foreground transition-colors rounded-full hover:bg-secondary shrink-0"
-            >
+            <button type="button" className="p-3.5 text-muted-foreground hover:text-foreground transition-colors rounded-full hover:bg-secondary shrink-0">
               <Mic className="w-6 h-6" />
             </button>
           )}
         </form>
       </div>
+
+      {/* Template Composer modal */}
+      {composingTemplate && (
+        <TemplateComposer
+          template={composingTemplate}
+          onClose={() => setComposingTemplate(null)}
+          onSend={handleTemplateSend}
+        />
+      )}
     </div>
   );
 }
