@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X, Upload, Image, Video, FileText, Send, ChevronRight, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -120,8 +121,11 @@ export function TemplateComposer({ template, onClose, onSend }: TemplateComposer
 
   const hasAnyInput = headerPlaceholders.length > 0 || bodyPlaceholders.length > 0 || isMediaHeader || urlButtons.length > 0;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+  const portalTarget = typeof document !== "undefined" ? document.body : null;
+  if (!portalTarget) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4">
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
@@ -297,7 +301,8 @@ export function TemplateComposer({ template, onClose, onSend }: TemplateComposer
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
