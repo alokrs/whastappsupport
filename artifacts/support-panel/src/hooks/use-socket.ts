@@ -18,7 +18,7 @@ export function useAppSocket() {
 
     const socket = io({
       auth: { token },
-      path: "/socket.io",
+      path: "/api/socket.io",
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
     });
